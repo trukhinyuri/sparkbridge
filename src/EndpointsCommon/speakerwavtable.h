@@ -1,0 +1,386 @@
+/*++
+
+Copyright (c) Microsoft Corporation All Rights Reserved
+
+Module Name:
+
+    speakerwavtable.h
+
+Abstract:
+
+    Declaration of wave miniport tables for the render endpoints.
+
+--*/
+
+#ifndef _SYSVAD_SPEAKERWAVTABLE_H_
+#define _SYSVAD_SPEAKERWAVTABLE_H_
+
+#include "SysVadShared.h"
+#define SPEAKER_DEVICE_MAX_CHANNELS                 2       // Max Channels.
+
+#define SPEAKER_HOST_MAX_CHANNELS                   2       // Max Channels.
+#define SPEAKER_HOST_MIN_BITS_PER_SAMPLE            16      // Min Bits Per Sample
+#define SPEAKER_HOST_MAX_BITS_PER_SAMPLE            16      // Max Bits Per Sample
+#ifdef SPARKBRIDGE_MIC
+#undef SPEAKER_HOST_MAX_BITS_PER_SAMPLE
+#define SPEAKER_HOST_MAX_BITS_PER_SAMPLE 32
+#define SPEAKER_HOST_MIN_SAMPLE_RATE 8000
+#else
+#define SPEAKER_HOST_MIN_SAMPLE_RATE 24000
+#endif   // Min Sample Rate
+#ifdef SPARKBRIDGE_MIC
+#define SPEAKER_HOST_MAX_SAMPLE_RATE 48000
+#else
+#define SPEAKER_HOST_MAX_SAMPLE_RATE 96000
+#endif   // Max Sample Rate
+
+#define SPEAKER_MAX_INPUT_SYSTEM_STREAMS            6
+// Both sides of the virtual microphone support identical PCM layouts.
+// Keep these changes out of the game speaker target.
+#ifdef SPARKBRIDGE_MIC
+#include "MicFormats.h"
+#define SpeakerHostPinSupportedDeviceFormats BridgeMicFormats
+#define BRIDGE_DEFAULT_FORMAT BridgeMicDefault
+#define BRIDGE_COMM_FORMAT BridgeMicDefault
+#else
+#define BRIDGE_DEFAULT_FORMAT 3
+#define BRIDGE_COMM_FORMAT 0
+static
+KSDATAFORMAT_WAVEFORMATEXTENSIBLE SpeakerHostPinSupportedDeviceFormats[] =
+{
+    { // 0
+        {
+            sizeof(KSDATAFORMAT_WAVEFORMATEXTENSIBLE),
+            0,
+            0,
+            0,
+            STATICGUIDOF(KSDATAFORMAT_TYPE_AUDIO),
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM),
+            STATICGUIDOF(KSDATAFORMAT_SPECIFIER_WAVEFORMATEX)
+        },
+        {
+            {
+                WAVE_FORMAT_EXTENSIBLE,
+                2,
+                24000,
+                96000,
+                4,
+                16,
+                sizeof(WAVEFORMATEXTENSIBLE)-sizeof(WAVEFORMATEX)
+            },
+            16,
+            KSAUDIO_SPEAKER_STEREO,
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM)
+        }
+    },
+    { // 1
+        {
+            sizeof(KSDATAFORMAT_WAVEFORMATEXTENSIBLE),
+            0,
+            0,
+            0,
+            STATICGUIDOF(KSDATAFORMAT_TYPE_AUDIO),
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM),
+            STATICGUIDOF(KSDATAFORMAT_SPECIFIER_WAVEFORMATEX)
+        },
+        {
+            {
+                WAVE_FORMAT_EXTENSIBLE,
+                2,
+                32000,
+                128000,
+                4,
+                16,
+                sizeof(WAVEFORMATEXTENSIBLE)-sizeof(WAVEFORMATEX)
+            },
+            16,
+            KSAUDIO_SPEAKER_STEREO,
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM)
+        }
+    },
+    { // 2
+        {
+            sizeof(KSDATAFORMAT_WAVEFORMATEXTENSIBLE),
+            0,
+            0,
+            0,
+            STATICGUIDOF(KSDATAFORMAT_TYPE_AUDIO),
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM),
+            STATICGUIDOF(KSDATAFORMAT_SPECIFIER_WAVEFORMATEX)
+        },
+        {
+            {
+                WAVE_FORMAT_EXTENSIBLE,
+                2,
+                44100,
+                176400,
+                4,
+                16,
+                sizeof(WAVEFORMATEXTENSIBLE)-sizeof(WAVEFORMATEX)
+            },
+            16,
+            KSAUDIO_SPEAKER_STEREO,
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM)
+        }
+    },
+    { // 3
+        {
+            sizeof(KSDATAFORMAT_WAVEFORMATEXTENSIBLE),
+            0,
+            0,
+            0,
+            STATICGUIDOF(KSDATAFORMAT_TYPE_AUDIO),
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM),
+            STATICGUIDOF(KSDATAFORMAT_SPECIFIER_WAVEFORMATEX)
+        },
+        {
+            {
+                WAVE_FORMAT_EXTENSIBLE,
+                2,
+                48000,
+                192000,
+                4,
+                16,
+                sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX)
+            },
+            16,
+            KSAUDIO_SPEAKER_STEREO,
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM)
+        }
+    },
+    { // 4
+        {
+            sizeof(KSDATAFORMAT_WAVEFORMATEXTENSIBLE),
+            0,
+            0,
+            0,
+            STATICGUIDOF(KSDATAFORMAT_TYPE_AUDIO),
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM),
+            STATICGUIDOF(KSDATAFORMAT_SPECIFIER_WAVEFORMATEX)
+        },
+        {
+            {
+                WAVE_FORMAT_EXTENSIBLE,
+                2,
+                88200,
+                352800,
+                4,
+                16,
+                sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX)
+            },
+            16,
+            KSAUDIO_SPEAKER_STEREO,
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM)
+        }
+    },
+    { // 5
+        {
+            sizeof(KSDATAFORMAT_WAVEFORMATEXTENSIBLE),
+            0,
+            0,
+            0,
+            STATICGUIDOF(KSDATAFORMAT_TYPE_AUDIO),
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM),
+            STATICGUIDOF(KSDATAFORMAT_SPECIFIER_WAVEFORMATEX)
+        },
+        {
+            {
+                WAVE_FORMAT_EXTENSIBLE,
+                2,
+                96000,
+                384000,
+                4,
+                16,
+                sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX)
+            },
+            16,
+            KSAUDIO_SPEAKER_STEREO,
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM)
+        }
+    }
+};
+
+//
+#endif
+// Supported modes (only on streaming pins).
+//
+static
+MODE_AND_DEFAULT_FORMAT SpeakerHostPinSupportedDeviceModes[] =
+{
+    {
+        STATIC_AUDIO_SIGNALPROCESSINGMODE_RAW,
+        &SpeakerHostPinSupportedDeviceFormats[BRIDGE_DEFAULT_FORMAT].DataFormat  // 48KHz
+    },
+    {
+        STATIC_AUDIO_SIGNALPROCESSINGMODE_DEFAULT,
+        &SpeakerHostPinSupportedDeviceFormats[BRIDGE_DEFAULT_FORMAT].DataFormat  // 48KHz
+    },
+    {
+        STATIC_AUDIO_SIGNALPROCESSINGMODE_MEDIA,
+        &SpeakerHostPinSupportedDeviceFormats[BRIDGE_DEFAULT_FORMAT].DataFormat  // 48KHz
+    },
+    {
+        STATIC_AUDIO_SIGNALPROCESSINGMODE_MOVIE,
+        &SpeakerHostPinSupportedDeviceFormats[BRIDGE_DEFAULT_FORMAT].DataFormat  // 48KHz
+    },
+    {
+        STATIC_AUDIO_SIGNALPROCESSINGMODE_COMMUNICATIONS,
+        &SpeakerHostPinSupportedDeviceFormats[BRIDGE_COMM_FORMAT].DataFormat
+    },
+    {
+        STATIC_AUDIO_SIGNALPROCESSINGMODE_NOTIFICATION,
+        &SpeakerHostPinSupportedDeviceFormats[BRIDGE_DEFAULT_FORMAT].DataFormat  // 48KHz
+    }
+};
+
+// The entries here must follow the same order as the filter's pin
+// descriptor array.
+//
+static
+PIN_DEVICE_FORMATS_AND_MODES SpeakerPinDeviceFormatsAndModes[] =
+{
+    {
+        SystemRenderPin,
+        SpeakerHostPinSupportedDeviceFormats,
+        SIZEOF_ARRAY(SpeakerHostPinSupportedDeviceFormats),
+        SpeakerHostPinSupportedDeviceModes,
+        SIZEOF_ARRAY(SpeakerHostPinSupportedDeviceModes)
+    },
+    { BridgePin, NULL, 0, NULL, 0 }
+};
+
+//=============================================================================
+static
+KSDATARANGE_AUDIO SpeakerPinDataRangesStream[] =
+{
+    { // 0
+        {
+            sizeof(KSDATARANGE_AUDIO),
+            KSDATARANGE_ATTRIBUTES,         // An attributes list follows this data range
+            0,
+            0,
+            STATICGUIDOF(KSDATAFORMAT_TYPE_AUDIO),
+            STATICGUIDOF(KSDATAFORMAT_SUBTYPE_PCM),
+            STATICGUIDOF(KSDATAFORMAT_SPECIFIER_WAVEFORMATEX)
+        },
+        SPEAKER_HOST_MAX_CHANNELS,
+        SPEAKER_HOST_MIN_BITS_PER_SAMPLE,
+        SPEAKER_HOST_MAX_BITS_PER_SAMPLE,
+        SPEAKER_HOST_MIN_SAMPLE_RATE,
+        SPEAKER_HOST_MAX_SAMPLE_RATE
+    },
+};
+
+static
+PKSDATARANGE SpeakerPinDataRangePointersStream[] =
+{
+    PKSDATARANGE(&SpeakerPinDataRangesStream[0]),
+    PKSDATARANGE(&PinDataRangeAttributeList),
+};
+
+//=============================================================================
+static
+KSDATARANGE SpeakerPinDataRangesBridge[] =
+{
+    {
+        sizeof(KSDATARANGE),
+        0,
+        0,
+        0,
+        STATICGUIDOF(KSDATAFORMAT_TYPE_AUDIO),
+        STATICGUIDOF(KSDATAFORMAT_SUBTYPE_ANALOG),
+        STATICGUIDOF(KSDATAFORMAT_SPECIFIER_NONE)
+    }
+};
+
+static
+PKSDATARANGE SpeakerPinDataRangePointersBridge[] =
+{
+    &SpeakerPinDataRangesBridge[0]
+};
+
+//=============================================================================
+static
+PCPIN_DESCRIPTOR SpeakerWaveMiniportPins[] =
+{
+    // Wave Out Streaming Pin (Renderer) KSPIN_WAVE_RENDER_SINK_SYSTEM
+    {
+        SPEAKER_MAX_INPUT_SYSTEM_STREAMS,
+        SPEAKER_MAX_INPUT_SYSTEM_STREAMS,
+        0,
+        NULL,        // AutomationTable
+        {
+            0,
+            NULL,
+            0,
+            NULL,
+            SIZEOF_ARRAY(SpeakerPinDataRangePointersStream),
+            SpeakerPinDataRangePointersStream,
+            KSPIN_DATAFLOW_IN,
+            KSPIN_COMMUNICATION_SINK,
+            &KSCATEGORY_AUDIO,
+            NULL,
+            0
+        }
+    },
+    // Wave Out Bridge Pin (Renderer) KSPIN_WAVE_RENDER3_SOURCE
+    {
+        0,
+        0,
+        0,
+        NULL,
+        {
+            0,
+            NULL,
+            0,
+            NULL,
+            SIZEOF_ARRAY(SpeakerPinDataRangePointersBridge),
+            SpeakerPinDataRangePointersBridge,
+            KSPIN_DATAFLOW_OUT,
+            KSPIN_COMMUNICATION_NONE,
+            &KSCATEGORY_AUDIO,
+            NULL,
+            0
+        }
+    },
+};
+static PCCONNECTION_DESCRIPTOR SpeakerWaveMiniportConnections[] = {
+    { PCFILTER_NODE, KSPIN_WAVE_RENDER3_SINK_SYSTEM, PCFILTER_NODE, KSPIN_WAVE_RENDER3_SOURCE }
+};
+static
+PCPROPERTY_ITEM PropertiesSpeakerWaveFilter[] =
+{
+    {
+        &KSPROPSETID_Pin,
+        KSPROPERTY_PIN_PROPOSEDATAFORMAT,
+        KSPROPERTY_TYPE_SET | KSPROPERTY_TYPE_BASICSUPPORT,
+        PropertyHandler_WaveFilter
+    },
+    {
+        &KSPROPSETID_Pin,
+        KSPROPERTY_PIN_PROPOSEDATAFORMAT2,
+        KSPROPERTY_TYPE_GET | KSPROPERTY_TYPE_BASICSUPPORT,
+        PropertyHandler_WaveFilter
+    },
+};
+DEFINE_PCAUTOMATION_TABLE_PROP(AutomationSpeakerWaveFilter, PropertiesSpeakerWaveFilter);
+
+//=============================================================================
+static
+PCFILTER_DESCRIPTOR SpeakerWaveMiniportFilterDescriptor =
+{
+    0,                                              // Version
+    &AutomationSpeakerWaveFilter,                   // AutomationTable
+    sizeof(PCPIN_DESCRIPTOR),                       // PinSize
+    SIZEOF_ARRAY(SpeakerWaveMiniportPins),          // PinCount
+    SpeakerWaveMiniportPins,                        // Pins
+    sizeof(PCNODE_DESCRIPTOR),                      // NodeSize
+    0,         // NodeCount
+    NULL,                       // Nodes
+    SIZEOF_ARRAY(SpeakerWaveMiniportConnections),   // ConnectionCount
+    SpeakerWaveMiniportConnections,                 // Connections
+    0,                                              // CategoryCount
+    NULL                                            // Categories  - use defaults (audio, render, capture)
+};
+
+#endif // _SYSVAD_SPEAKERWAVTABLE_H_
