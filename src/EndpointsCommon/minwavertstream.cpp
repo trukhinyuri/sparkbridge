@@ -35,6 +35,26 @@ Return Value:
 --*/
 {
     PAGED_CODE();
+    if (m_pNotificationTimer)
+    {
+        ExDeleteTimer
+        (
+            m_pNotificationTimer,
+            TRUE, // Cancel the timer if it is currently set.
+            TRUE, // Wait for the timer to finish expiring and for any callback to a ExTimerCallback routine to finish.
+            NULL
+         );
+    }
+
+    // Since we just cancelled the notification timer, wait for all queued
+    // DPCs to complete before we free the notification DPC.
+    //
+    KeFlushQueuedDpcs();
+
+#ifdef SPARKBRIDGE_MIC
+    if (m_pMiniport)
+        m_pMiniport->GetAdapterCommObj()->GetVoicePipe()->state(this, !!m_bCapture, false);
+#endif
     if (NULL != m_pMiniport)
     {
         if (m_pAudioModules)
@@ -89,22 +109,6 @@ Return Value:
         ExFreePoolWithTag( m_pWfExt, MINWAVERTSTREAM_POOLTAG );
         m_pWfExt = NULL;
     }
-    if (m_pNotificationTimer)
-    {
-        ExDeleteTimer
-        (
-            m_pNotificationTimer,
-            TRUE, // Cancel the timer if it is currently set.
-            TRUE, // Wait for the timer to finish expiring and for any callback to a ExTimerCallback routine to finish.
-            NULL
-         );
-    }
-
-    // Since we just cancelled the notification timer, wait for all queued
-    // DPCs to complete before we free the notification DPC.
-    //
-    KeFlushQueuedDpcs();
-
 #ifdef SYSVAD_BTH_BYPASS
     ASSERT(m_SidebandOpen == FALSE);
     ASSERT(m_SidebandStarted == FALSE);
@@ -236,6 +240,12 @@ Return Value:
     }
     m_ulPin = Pin_;
     m_bCapture = Capture_;
+#ifdef SPARKBRIDGE_MIC
+    if (pWfEx->nChannels != 2 || pWfEx->nSamplesPerSec != 48000 ||
+        pWfEx->wBitsPerSample != 32 || pWfEx->nBlockAlign != 8 ||
+        pWfEx->nAvgBytesPerSec != 384000)
+        return STATUS_INVALID_PARAMETER;
+#endif
     m_ulDmaMovementRate = pWfEx->nAvgBytesPerSec;
 
     m_pDpc = (PRKDPC)ExAllocatePool2(POOL_FLAG_NON_PAGED, sizeof(KDPC), MINWAVERTSTREAM_POOLTAG);
@@ -393,6 +403,11 @@ NTSTATUS CMiniportWaveRTStream::AllocateBufferWithNotification
         return STATUS_UNSUCCESSFUL;
     }
 
+#ifdef SPARKBRIDGE_MIC
+    if (!NotificationCount_ || (RequestedSize_ / NotificationCount_) < 384 ||
+        (RequestedSize_ / NotificationCount_) % 8)
+        return STATUS_INVALID_PARAMETER;
+#endif
     if ((NotificationCount_ == 0) || (RequestedSize_ % NotificationCount_ != 0))
     {
         return STATUS_INVALID_PARAMETER;
@@ -436,7 +451,7 @@ NTSTATUS CMiniportWaveRTStream::AllocateBufferWithNotification
     if (m_bCapture) RtlZeroMemory(m_pDmaBuffer, RequestedSize_);
     m_ulNotificationsPerBuffer = NotificationCount_;
     m_ulDmaBufferSize = RequestedSize_;
-    ulBufferDurationMs = (RequestedSize_ * 1000) / m_ulDmaMovementRate;
+    ulBufferDurationMs = (ULONG)(((ULONGLONG)RequestedSize_ * 1000) / m_ulDmaMovementRate);
     m_ulNotificationIntervalMs = ulBufferDurationMs / NotificationCount_;
 
     *AudioBufferMdl_ = pBufferMdl;
@@ -1179,6 +1194,9 @@ NTSTATUS CMiniportWaveRTStream::SetState
             }
 #endif // defined(SYSVAD_BTH_BYPASS) || defined(SYSVAD_USB_SIDEBAND)
 
+#ifdef SPARKBRIDGE_MIC
+            m_pMiniport->GetAdapterCommObj()->GetVoicePipe()->state(this, !!m_bCapture, true);
+#endif
             // Start DMA
             LARGE_INTEGER ullPerfCounterTemp;
             if (m_pMiniport->IsKeywordDetectorPin(m_ulPin))
@@ -1207,6 +1225,10 @@ NTSTATUS CMiniportWaveRTStream::SetState
             break;
     }
 
+#ifdef SPARKBRIDGE_MIC
+    if (State_ != KSSTATE_RUN)
+        m_pMiniport->GetAdapterCommObj()->GetVoicePipe()->state(this, !!m_bCapture, false);
+#endif
     m_KsState = State_;
 
 #if defined(SYSVAD_BTH_BYPASS) || defined(SYSVAD_USB_SIDEBAND)
@@ -1259,23 +1281,14 @@ VOID CMiniportWaveRTStream::UpdatePosition
     //
     // need to divide by 1000 because m_ulDmaMovementRate is average bytes per sec.
 
-    ULONG ByteDisplacement = ((m_ulDmaMovementRate * TimeElapsedInMS) + m_byteDisplacementCarryForward) / 1000 ;
-    m_byteDisplacementCarryForward = ((m_ulDmaMovementRate * TimeElapsedInMS) + m_byteDisplacementCarryForward) % 1000;
+    const ULONGLONG elapsedBytes = (ULONGLONG)m_ulDmaMovementRate * TimeElapsedInMS + m_byteDisplacementCarryForward;
+    ULONG ByteDisplacement = (ULONG)(elapsedBytes / 1000);
+    m_byteDisplacementCarryForward = (ULONG)(elapsedBytes % 1000);
 
     // Increment presentation position even after last buffer is rendered.
     m_ullPresentationPosition += ByteDisplacement;
 
-    // Silent PCM input. Clear just the frames produced, even across a ring wrap.
-    if (m_bCapture && m_ulDmaBufferSize && m_pDmaBuffer)
-    {
-        const ULONG count = min(ByteDisplacement, m_ulDmaBufferSize);
-        const ULONG start = (ULONG)(m_ullWritePosition % m_ulDmaBufferSize);
-        const ULONG first = min(count, m_ulDmaBufferSize - start);
-        RtlZeroMemory(m_pDmaBuffer + start, first);
-        if (count > first) RtlZeroMemory(m_pDmaBuffer, count - first);
-    }
-    else
-
+    if (!m_bCapture)
     {
         if (m_bEoSReceived)
         {
@@ -1316,6 +1329,11 @@ VOID CMiniportWaveRTStream::UpdatePosition
 
     }
 
+#ifdef SPARKBRIDGE_MIC
+    m_pMiniport->GetAdapterCommObj()->GetVoicePipe()->transfer(
+        this, !!m_bCapture, m_pDmaBuffer, m_ulDmaBufferSize,
+        (ULONG)m_ullWritePosition, ByteDisplacement);
+#endif
     // Increment the DMA position by the number of bytes displaced since the last
     // call to UpdatePosition() and ensure we properly wrap at buffer length.
     //

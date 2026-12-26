@@ -1,5 +1,7 @@
 # Validation record
 
+## Playback baseline, v0.1.3-alpha.1
+
 Windows 11 ARM64 build 28000, NVIDIA RTX Spark, SteamVR 2.19.7, Steam Link over Wi-Fi, Meta Quest 3 and Half-Life: Alyx. Test signing and memory integrity were active. One listener confirmed game audio in the headset. The public archives are clean rebuilds with separate signatures. They have not been installed on the test machine.
 
 | Experiment | Observation | Decision |
@@ -16,7 +18,13 @@ The initial tones were inaudible in the headset despite local detection. Windows
 
 - Passed locally on ARM64 — native compilation, INF and catalog generation, PE checks, rejection of malformed fixtures, offline detector tests.
 - Observed once — Alyx audio in Quest. No measured latency or quality score.
-- Unsupported — microphone forwarding. Capture is silent by design.
+- The playback baseline deliberately emitted silence on capture. Voice testing is tracked separately below.
 - Pending — repeat connections, long sessions, removal, suspend/resume, memory pressure, Driver Verifier, HLK, certification and production signing.
 
 Review stream lifetime, concurrent teardown, packet sizing, timer cancellation, rollover and protected content before production use. For each new hardware combination record build numbers, package hashes, endpoint formats and original routing. Repeat connection twice, exercise a 30-minute session, then check routing after disconnect and removal. Report glitches separately from video drops.
+
+## Voice preview, v0.2.0-alpha.1
+
+Both targets built on Windows ARM64. The native offline suite exercises FIFO wrap, truncation, overflow, underrun, reset, frame alignment, concurrent-direction gating and DMA wrap using a single-threaded model. It does not simulate kernel scheduling. The 997 Hz cross-endpoint probe failed as expected on the installed 0.1.3.0 silent adapter, while same-endpoint loopback passed.
+
+Hardware validation of the new voice path remains pending. Do not infer headset voice delivery from the earlier game playback result. See [the voice test plan](Voice.md).

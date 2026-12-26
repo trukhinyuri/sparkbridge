@@ -63,9 +63,11 @@ Require one device per service, both with code 0. On failure check setupapi.dev.
 
 ## 4. Listen
 
-From the extracted ZIP run `./Loopback.exe` for game speakers and `./Loopback.exe --mic-sink` for the discard sink. Each plays a quiet 997 Hz signal. Exit codes are 0 for pass, 1 for failure, 2 for missing endpoint and 3 for bad arguments. Check for stereo 48 kHz on both outputs.
+From the extracted ZIP run `./Loopback.exe` for game speakers and `./Loopback.exe --mic-sink` for the microphone render endpoint. Each plays a quiet 997 Hz signal. Exit codes are 0 for pass, 1 for failure, 2 for missing endpoint and 3 for bad arguments. Check for stereo 48 kHz on both outputs.
 
 Connect Quest 3 in Steam Link. Select **Speakers (Steam Streaming Speakers)** if routing is incorrect. Disable desktop mirroring if unwanted. Launch Alyx and check menu audio inside Quest. Confirm ordinary playback returns after disconnect. See [validation](Validation.md) for known failure modes.
+
+Close calls and voice applications before testing. Follow the [voice procedure](Voice.md) to check real capture, speech levels and mute behavior.
 
 ## 5. Roll back
 

@@ -14,6 +14,9 @@ Abstract:
 
 #ifndef _SYSVAD_COMMON_H_
 #define _SYSVAD_COMMON_H_
+#ifdef SPARKBRIDGE_MIC
+#include "VoicePipe.h"
+#endif
 
 #define HNSTIME_PER_MILLISECOND 10000
 
@@ -448,6 +451,9 @@ DECLARE_INTERFACE_(IMiniportChange, IUnknown)
 //
 DECLARE_INTERFACE_(IAdapterCommon, IUnknown)
 {
+#ifdef SPARKBRIDGE_MIC
+    virtual VoicePipe* GetVoicePipe() = 0;
+#endif
     STDMETHOD_(NTSTATUS,        Init)
     (
         THIS_

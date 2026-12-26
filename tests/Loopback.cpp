@@ -10,9 +10,37 @@
 #include <cfgmgr32.h>
 #include <wrl/client.h>
 #include <cmath>
+#include <cstring>
+#include <vector>
+#include "VoicePipeTests.h"
+using VoiceSimulation::VoiceFifo;
+
+static bool fifoTest() {
+    VoiceFifo q{};
+    constexpr unsigned N = VoiceFifo::capacity;
+    std::vector<unsigned char> src(N + 80), dst(N + 80);
+    for (unsigned i = 0; i < src.size(); ++i) src[i] = static_cast<unsigned char>(1 + i % 251);
+    q.push(src.data(), N - 8);
+    q.pop(dst.data(), N - 16);
+    if (memcmp(src.data(), dst.data(), N - 16)) return false;
+    q.push(src.data() + N - 8, 80);
+    q.pop(dst.data(), 96);
+    if (memcmp(src.data() + N - 16, dst.data(), 88) || dst[88] || dst[95]) return false;
+    q.push(src.data(), N);
+    q.push(src.data()+N, 80);
+    q.pop(dst.data(), N);
+    if (memcmp(src.data()+80, dst.data(), N)) return false;
+    q.push(src.data(), N + 80);
+    q.pop(dst.data(), N);
+    if (memcmp(src.data()+80, dst.data(), N)) return false;
+    q.push(src.data(), N);
+    q.reset();
+    for (auto x : q.data) if (x) return false;
+    return !q.used && !q.head;
+}
 #include <cstdio>
 #include <string>
-#include <vector>
+
 #include <memory>
 #include <stdexcept>
 
@@ -69,7 +97,7 @@ struct Detector {
     }
 };
 
-static int test(bool micSink) {
+static int test(bool micSink, bool voice, bool levelOnly) {
     ComPtr<IMMDeviceEnumerator> enumerator;
     check(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&enumerator)));
     ComPtr<IMMDeviceCollection> active;
@@ -113,8 +141,23 @@ static int test(bool micSink) {
             printf("PID %lu session state %d\n", pid, int(state));
     }
     ComPtr<IAudioClient> output, input;
+    ComPtr<IMMDevice> source = endpoint;
+    if (voice) {
+        source.Reset();
+        ComPtr<IMMDeviceCollection> inputs;
+        check(enumerator->EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE, &inputs));
+        check(inputs->GetCount(&count));
+        for (UINT i = 0; i < count; ++i) {
+            ComPtr<IMMDevice> candidate;
+            check(inputs->Item(i, &candidate));
+            if (!isBridge(candidate.Get(), true)) continue;
+            if (source) throw std::runtime_error("Multiple voice inputs");
+            source = candidate;
+        }
+        if (!source) throw std::runtime_error("Missing SparkBridgeMic input");
+    }
     for (auto* client : {std::addressof(output), std::addressof(input)}) {
-        check(endpoint->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
+        check((client == std::addressof(output) ? endpoint : source)->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
                                  reinterpret_cast<void**>(client->GetAddressOf())));
     }
     WAVEFORMATEX* raw = nullptr;
@@ -131,21 +174,23 @@ static int test(bool micSink) {
     if (!floating || raw->nSamplesPerSec != 48000 || (raw->nChannels != 2 && !(micSink && raw->nChannels == 1)) ||
         raw->nBlockAlign != raw->nChannels * sizeof(float) || raw->wBitsPerSample != 32)
         throw std::runtime_error("Unexpected shared mix format");
-    check(output->Initialize(AUDCLNT_SHAREMODE_SHARED, 0, 1000000, 0, raw, nullptr));
-    check(input->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK,
+    if (!levelOnly) check(output->Initialize(AUDCLNT_SHAREMODE_SHARED, 0, 1000000, 0, raw, nullptr));
+    check(input->Initialize(AUDCLNT_SHAREMODE_SHARED, voice ? 0 : AUDCLNT_STREAMFLAGS_LOOPBACK,
                             1000000, 0, raw, nullptr));
     ComPtr<IAudioRenderClient> render;
     ComPtr<IAudioCaptureClient> capture;
-    check(output->GetService(IID_PPV_ARGS(&render)));
+    if (!levelOnly) check(output->GetService(IID_PPV_ARGS(&render)));
     check(input->GetService(IID_PPV_ARGS(&capture)));
     UINT32 size = 0, position = 0;
-    check(output->GetBufferSize(&size));
+    if (!levelOnly) check(output->GetBufferSize(&size));
     Detector d;
     check(input->Start());
-    const auto deadline = GetTickCount64() + 1400;
+    const auto deadline = GetTickCount64() + (levelOnly ? 10000 : 1400);
+    float peak = 0;
+    unsigned ticks = 0, audible = 0;
     while (GetTickCount64() < deadline) {
         UINT32 pending = 0;
-        check(output->GetCurrentPadding(&pending));
+        if (!levelOnly) check(output->GetCurrentPadding(&pending));
         if (pending < size) {
             BYTE* bytes = nullptr;
             check(render->GetBuffer(size - pending, &bytes));
@@ -163,21 +208,36 @@ static int test(bool micSink) {
             DWORD flags = 0;
             check(capture->GetBuffer(&bytes, &n, &flags, nullptr, nullptr));
             if (flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY) d = {};
-            for (UINT32 i = 0; i < n; ++i)
-                d.add(flags & AUDCLNT_BUFFERFLAGS_SILENT ? 0.f : reinterpret_cast<float*>(bytes)[raw->nChannels*i]);
+            for (UINT32 i = 0; i < n; ++i) {
+                const float x = flags & AUDCLNT_BUFFERFLAGS_SILENT ? 0.f : reinterpret_cast<float*>(bytes)[raw->nChannels*i];
+                if (!levelOnly) d.add(x);
+                else {
+                    if (fabsf(x) > peak) peak = fabsf(x);
+                    if (++ticks == 24000) {
+                        printf("Half-second peak %.5f\n", peak);
+                        fflush(stdout);
+                        if (peak > 0.003f) ++audible;
+                        ticks = 0;
+                        peak = 0;
+                    }
+                }
+            }
             check(capture->ReleaseBuffer(n));
             check(capture->GetNextPacketSize(&n));
         }
         Sleep(5);
     }
-    check(output->Stop());
+    if (!levelOnly) check(output->Stop());
     check(input->Stop());
+    if (levelOnly) return audible >= 2 ? 0 : 1;
     printf("Loopback frames: %u. 997 Hz: %s\n", d.frames, d.detected() ? "PASS" : "FAIL");
     return d.detected() ? 0 : 1;
 }
 
 int main(int argc, char** argv) {
     if (argc == 2 && !strcmp(argv[1], "--self-test")) {
+        if (!fifoTest() || !VoiceSimulation::exercise()) return 1;
+        puts("Voice FIFO and DMA tests PASS");
         Detector signal, silence, unrelated;
         for (int i = 0; i < 48000; ++i) {
             signal.add(float(0.02 * sin(tau * testHz * i / rate + 0.7)));
@@ -188,16 +248,18 @@ int main(int argc, char** argv) {
         puts("Detector self-test PASS");
         return 0;
     }
-    const bool micSink = argc == 2 && !strcmp(argv[1], "--mic-sink");
+    const bool levelOnly = argc == 2 && !strcmp(argv[1], "--voice-level");
+    const bool voice = levelOnly || (argc == 2 && !strcmp(argv[1], "--voice-check"));
+    const bool micSink = voice || (argc == 2 && !strcmp(argv[1], "--mic-sink"));
     if (argc != 1 && !micSink) {
-        puts("Usage: Loopback.exe [--self-test | --mic-sink]");
+        puts("Usage: Loopback.exe [--self-test | --mic-sink | --voice-check | --voice-level]");
         return 3;
     }
     puts(micSink ? "Target: microphone render sink" : "Target: game speakers");
     const HRESULT init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     if (FAILED(init)) return 1;
     int result = 1;
-    try { result = test(micSink); }
+    try { result = test(micSink, voice, levelOnly); }
     catch (HRESULT hr) { printf("WASAPI failure 0x%08lX\n", static_cast<unsigned long>(hr)); }
     catch (const std::exception& e) { puts(e.what()); }
     CoUninitialize();

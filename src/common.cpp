@@ -72,6 +72,10 @@ class CAdapterCommon :
     public CUnknown
 {
     private:
+#ifdef SPARKBRIDGE_MIC
+        VoicePipe voice;
+        VoicePipe* GetVoicePipe() override { return &voice; }
+#endif
         PSERVICEGROUP           m_pServiceGroupWave;
         PDEVICE_OBJECT          m_pDeviceObject;
         PDEVICE_OBJECT          m_pPhysicalDeviceObject;
@@ -778,6 +782,9 @@ Return Value:
 
 
     m_pServiceGroupWave     = NULL;
+#ifdef SPARKBRIDGE_MIC
+    voice.init();
+#endif
     m_pDeviceObject         = DeviceObject;
     m_pPhysicalDeviceObject = NULL;
     m_WdfDevice             = NULL;

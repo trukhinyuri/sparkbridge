@@ -19,15 +19,15 @@ Abstract:
 // Mic in (external: headphone) range.
 //
 #define MICIN_DEVICE_MAX_CHANNELS           2       // Max Channels.
-#define MICIN_MIN_BITS_PER_SAMPLE_PCM       16      // Min Bits Per Sample
+#define MICIN_MIN_BITS_PER_SAMPLE_PCM       32      // Min Bits Per Sample
 #define MICIN_MAX_BITS_PER_SAMPLE_PCM       32      // Max Bits Per Sample
-#define MICIN_MIN_SAMPLE_RATE               8000    // Min Sample Rate
+#define MICIN_MIN_SAMPLE_RATE               48000    // Min Sample Rate
 #define MICIN_MAX_SAMPLE_RATE               48000   // Max Sample Rate
 
 //
 // Max # of pin instances.
 //
-#define MICIN_MAX_INPUT_STREAMS             5
+#define MICIN_MAX_INPUT_STREAMS             1
 
 //=============================================================================
 #include "MicFormats.h"
@@ -46,7 +46,7 @@ MODE_AND_DEFAULT_FORMAT MicInPinSupportedDeviceModes[] =
     },
     {
         STATIC_AUDIO_SIGNALPROCESSINGMODE_SPEECH,
-        &BridgeMicFormats[2].DataFormat, // 16KHz
+        &BridgeMicFormats[BridgeMicDefault].DataFormat,
     },
     {
         STATIC_AUDIO_SIGNALPROCESSINGMODE_COMMUNICATIONS,
@@ -54,7 +54,7 @@ MODE_AND_DEFAULT_FORMAT MicInPinSupportedDeviceModes[] =
     },
     {
         STATIC_AUDIO_SIGNALPROCESSINGMODE_FAR_FIELD_SPEECH,
-        &BridgeMicFormats[2].DataFormat, // 16KHz
+        &BridgeMicFormats[BridgeMicDefault].DataFormat,
     },
 };
 

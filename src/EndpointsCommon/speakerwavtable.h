@@ -24,7 +24,9 @@ Abstract:
 #ifdef SPARKBRIDGE_MIC
 #undef SPEAKER_HOST_MAX_BITS_PER_SAMPLE
 #define SPEAKER_HOST_MAX_BITS_PER_SAMPLE 32
-#define SPEAKER_HOST_MIN_SAMPLE_RATE 8000
+#undef SPEAKER_HOST_MIN_BITS_PER_SAMPLE
+#define SPEAKER_HOST_MIN_BITS_PER_SAMPLE 32
+#define SPEAKER_HOST_MIN_SAMPLE_RATE 48000
 #else
 #define SPEAKER_HOST_MIN_SAMPLE_RATE 24000
 #endif   // Min Sample Rate
@@ -34,7 +36,11 @@ Abstract:
 #define SPEAKER_HOST_MAX_SAMPLE_RATE 96000
 #endif   // Max Sample Rate
 
-#define SPEAKER_MAX_INPUT_SYSTEM_STREAMS            6
+#ifdef SPARKBRIDGE_MIC
+#define SPEAKER_MAX_INPUT_SYSTEM_STREAMS 1
+#else
+#define SPEAKER_MAX_INPUT_SYSTEM_STREAMS 6
+#endif
 // Both sides of the virtual microphone support identical PCM layouts.
 // Keep these changes out of the game speaker target.
 #ifdef SPARKBRIDGE_MIC

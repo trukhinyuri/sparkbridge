@@ -1,11 +1,11 @@
-; Independent virtual silent input. No Valve driver files are used.
+; Independent virtual voice bridge. No Valve driver files are used.
 [Version]
 Signature="$Windows NT$"
 Class=MEDIA
 ClassGuid={4d36e96c-e325-11ce-bfc1-08002be10318}
 Provider=%Provider%
 CatalogFile=SparkBridgeMic.cat
-DriverVer=01/01/2026,0.1.3.0
+DriverVer=01/01/2026,0.2.0.0
 PnpLockdown=1
 
 [Manufacturer]
@@ -96,7 +96,7 @@ HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GRGWGX;;;BA)(A;;GRGWGX;;;WD)(A;;GRGWGX;;;RC)"
 [Strings]
 Provider="SparkBridge Project"
 Disk="SparkBridgeMic ARM64"
-Service="SparkBridgeMic Silent Input (ARM64)"
+Service="SparkBridgeMic Voice Bridge (ARM64)"
 Device="Steam Streaming Microphone"
 WaveName="Steam Streaming Microphone Wave"
 TopologyName="Steam Streaming Microphone Topology"
